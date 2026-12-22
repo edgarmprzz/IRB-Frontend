@@ -9,6 +9,7 @@
   --accent: #4f40ed;
   --accent-hover: #3d2ed0;
   --accent-soft: #eeecff;
+  --action-highlight: #ffffff24;
   --text: #18213c;
   --muted: #616779;
   --surface: #fff;
@@ -135,6 +136,51 @@ a {
 .full-width {
   width: 100%;
 }
+.reserve-now {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.reserve-now > span,
+.reserve-now > svg {
+  position: relative;
+  z-index: 1;
+}
+.reserve-now::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 45%;
+  background: linear-gradient(
+    100deg,
+    transparent,
+    var(--action-highlight),
+    transparent
+  );
+  transform: translateX(-160%);
+  pointer-events: none;
+  z-index: 0;
+}
+.reserve-now:is(:hover, :focus-visible)::before {
+  animation: reserve-highlight 650ms ease-out 1;
+}
+.reserve-now:focus-visible {
+  background: var(--accent-hover);
+}
+@keyframes reserve-highlight {
+  from {
+    transform: translateX(-160%);
+  }
+  to {
+    transform: translateX(360%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reserve-now::before {
+    animation: none !important;
+    display: none;
+  }
+}
 .muted {
   color: var(--muted);
 }
@@ -245,8 +291,20 @@ a {
   font-weight: 650;
   white-space: nowrap;
 }
-.site-header > .demo-pill {
+.header-actions {
   margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.header-actions button {
+  white-space: nowrap;
+  font-size: 13px;
+  min-height: 44px;
+}
+.sign-in-button {
+  border-color: transparent;
+  background: transparent;
 }
 .hero {
   position: relative;
@@ -2182,10 +2240,6 @@ input[type="checkbox"] {
     font-size: 10px;
     padding: 9px 28px 9px 9px;
   }
-  .filters-bar > .filter-button:nth-of-type(3),
-  .filters-bar > .filter-button:nth-of-type(4) {
-    display: none;
-  }
   .radius-control {
     margin-left: 0;
     font-size: 10px;
@@ -2606,5 +2660,92 @@ input[type="checkbox"] {
     color: var(--photo-text);
     background: var(--photo-overlay);
     font-size: 9px;
+  }
+}
+
+@media (max-width: 1000px) {
+  .site-header {
+    gap: 24px;
+  }
+  .header-actions > .demo-pill {
+    display: none;
+  }
+  .header-actions {
+    gap: 8px;
+  }
+}
+@media (max-width: 680px) {
+  .site-header {
+    gap: 8px;
+    flex-wrap: nowrap;
+  }
+  .header-actions button {
+    font-size: 11px;
+    padding: 10px 12px;
+  }
+  .brand {
+    font-size: 16px;
+    gap: 7px;
+  }
+  .brand-bookings {
+    display: block;
+    font-size: 11px;
+    text-align: left;
+    letter-spacing: 0;
+    line-height: 1.1;
+  }
+  .brand-mark {
+    width: 28px;
+    height: 34px;
+  }
+}
+
+.sound-filter {
+  padding-left: 10px;
+  max-width: 100%;
+}
+.sound-filter > span {
+  font-size: 10px;
+  color: var(--muted);
+}
+.sound-filter select {
+  max-width: 220px;
+}
+.keyword-filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 0 10px;
+  flex: 1 1 240px;
+  max-width: 330px;
+  min-width: 0;
+}
+.keyword-filter > span {
+  font-size: 11px;
+  color: var(--muted);
+}
+.keyword-filter input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  padding: 10px 0;
+  font-size: 12px;
+}
+.keyword-help {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.5;
+}
+@media (max-width: 680px) {
+  .keyword-filter {
+    max-width: none;
+  }
+  .sound-filter select {
+    max-width: 210px;
   }
 }

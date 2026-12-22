@@ -70,6 +70,7 @@ export interface Filters {
   access: boolean;
   food: boolean;
   instant: boolean;
+  sound: "" | Space["permittedSound"]["level"];
   parking: string;
   keyword: string;
   radius: number;

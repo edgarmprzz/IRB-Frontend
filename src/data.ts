@@ -255,7 +255,7 @@ export const spaces: Space[] = [
     },
     type: "Community hall",
     description:
-      "A flexible neighborhood hall for workshops, discussion groups, and family gatherings.",
+      "A flexible neighborhood hall for workshops, Bible study and other faith or community discussion groups, and family gatherings.",
     photos: [images.room, images.loft],
     seated: 80,
     standing: 100,

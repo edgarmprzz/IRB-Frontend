@@ -1,5 +1,6 @@
 """Guest journey regression checks against the local Vite server."""
 import os
+from datetime import datetime, timezone
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
@@ -14,6 +15,8 @@ with sync_playwright() as p:
     browser = p.chromium.launch(**launch_options)
     context = browser.new_context(viewport={'width':1440,'height':1000})
     page = context.new_page()
+    # Keep the fixed sample-calendar dates reproducible as real time advances.
+    page.clock.set_fixed_time(datetime(2026, 12, 8, 12, tzinfo=timezone.utc))
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
 
@@ -49,13 +52,13 @@ with sync_playwright() as p:
     page.get_by_role('button',name='Find spaces',exact=True).click()
     expect(page.get_by_role('alert')).to_contain_text('End time must be after start time')
     page.get_by_label('Start time',exact=True).fill('14:00')
-    page.get_by_label('Occasion',exact=True).select_option('Birthday or family gathering')
+    page.get_by_label('Occasion',exact=True).select_option('birthday')
     page.get_by_role('button',name='Find spaces',exact=True).click()
     count(5)
     expect(page.locator('.active-selections')).to_contain_text('Suggestions only; select to apply.')
     page.reload()
     count(5)
-    expect(page.get_by_label('Results occasion')).to_have_value('Birthday or family gathering')
+    expect(page.get_by_label('Results occasion')).to_have_value('birthday')
     expect(page.get_by_label('Event date',exact=True)).to_have_value('2026-12-19')
     page.get_by_label('Sort results').select_option('price')
     expect(page.locator('.space-card').first).to_contain_text('The Workshop Room')
@@ -86,9 +89,13 @@ with sync_playwright() as p:
     count(1)
     page.get_by_label('Search radius').select_option('10')
     count(5)
-    page.get_by_role('button',name='Instant booking',exact=True).click()
+    filters()
+    page.get_by_role('dialog').get_by_label('Instant booking',exact=True).click()
+    apply()
     count(2)
-    page.get_by_role('button',name='Instant booking',exact=True).click()
+    filters()
+    page.get_by_role('dialog').get_by_label('Instant booking',exact=True).click()
+    apply()
     count(5)
     print('PASS strict confirmed dedicated parking, structured food, max total, radius, booking filters')
 
@@ -103,7 +110,7 @@ with sync_playwright() as p:
     page.get_by_role('button',name='Show stock photo 2',exact=True).click()
     expect(page.get_by_role('button',name='Show stock photo 2',exact=True)).to_have_attribute('aria-pressed','true')
     page.screenshot(path=str(OUT/'detail-desktop.png'),full_page=True)
-    page.get_by_role('button',name='Review demo reservation',exact=True).click()
+    page.get_by_role('button',name='Reserve now',exact=True).click()
     page.get_by_role('button',name='Create demo reservation',exact=True).click()
     expect(page.locator('.outcome')).to_have_count(0)
     demo_contact()
@@ -132,7 +139,7 @@ with sync_playwright() as p:
     page.get_by_label('Event date',exact=True).fill('2026-12-20')
     page.get_by_role('button',name='Search',exact=True).click()
     page.locator('#card-sunlit-loft').get_by_role('button',name='View space',exact=True).click()
-    expect(page.get_by_role('button',name='Review demo reservation',exact=True)).to_have_count(0)
+    expect(page.get_by_role('button',name='Reserve now',exact=True)).to_have_count(0)
     go('/#review/sunlit-loft')
     expect(page.locator('.review-form button[type=submit]')).to_be_disabled()
     page.get_by_label('Event date',exact=True).fill('2026-12-19')
@@ -179,7 +186,7 @@ with sync_playwright() as p:
     expect(page.get_by_role('heading',name='The Sunlit Loft',exact=True)).to_be_visible()
     assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
     page.screenshot(path=str(OUT/'detail-mobile.png'),full_page=True)
-    page.get_by_role('button',name='Review demo reservation',exact=True).click()
+    page.get_by_role('button',name='Reserve now',exact=True).click()
     assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
     page.screenshot(path=str(OUT/'review-mobile.png'),full_page=True)
     page.get_by_role('button',name='InstaRoomBookings home',exact=True).click()

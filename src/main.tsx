@@ -30,6 +30,12 @@ import {
 import type { Filters, SearchCriteria, Space } from "./models";
 import { availability, demoRepository, hours, images, total } from "./data";
 import "./styles.css";
+import {
+  occasionGroups,
+  normalizeOccasion,
+  occasionLabel,
+  occasionSuggestions,
+} from "./occasions";
 
 const money = (n: number) =>
   new Intl.NumberFormat("en-US", {
@@ -61,30 +67,45 @@ const emptyFilters: Filters = {
   access: false,
   food: false,
   instant: false,
+  sound: "",
   parking: "",
   keyword: "",
   radius: 10,
 };
-const occasions = [
-  "Meeting or workshop",
-  "Birthday or family gathering",
-  "Wedding or reception",
-  "Dance rehearsal",
-  "Bible study or discussion",
-  "Picnic or outdoor gathering",
-];
-const suggestions: Record<string, string[]> = {
-  "Meeting or workshop": ["Wi-Fi", "Projector", "Whiteboard"],
-  "Birthday or family gathering": [
-    "Outside food allowed",
-    "Kitchenette",
-    "Tables & chairs",
-  ],
-  "Wedding or reception": ["Step-free access", "Covered terrace"],
-  "Dance rehearsal": ["Sprung floor", "Mirrors", "Speaker"],
-  "Bible study or discussion": ["Wi-Fi", "Tables & chairs"],
-  "Picnic or outdoor gathering": ["Covered terrace", "Outside food allowed"],
+function OccasionOptions() {
+  return (
+    <>
+      {occasionGroups.map((group) => (
+        <optgroup key={group.label} label={group.label}>
+          {group.occasions.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.label}
+            </option>
+          ))}
+        </optgroup>
+      ))}
+      <option value="other">Other occasion</option>
+    </>
+  );
+}
+const permittedSoundLabels = {
+  conversation: "Conversation only",
+  moderate: "Moderate sound allowed",
+  amplified: "Amplified music allowed",
+  unknown: "Sound policy unknown",
 };
+function SoundOptions() {
+  return (
+    <>
+      <option value="">All permitted sound</option>
+      {(["conversation", "moderate", "amplified"] as const).map((level) => (
+        <option key={level} value={level}>
+          {permittedSoundLabels[level]}
+        </option>
+      ))}
+    </>
+  );
+}
 const canReview = (s: Space, c: SearchCriteria) =>
   availability(s, c) !== "unavailable" && c.attendees <= s.seated;
 function readStored(): SearchCriteria {
@@ -95,7 +116,7 @@ function readStored(): SearchCriteria {
       /^\d{4}-\d{2}-\d{2}$/.test(c.date) &&
       hours(c) > 0 &&
       c.attendees > 0
-      ? { ...defaults, ...c }
+      ? { ...defaults, ...c, occasion: normalizeOccasion(c.occasion) }
       : defaults;
   } catch {
     return defaults;
@@ -303,9 +324,7 @@ function SearchForm({
               onChange={(e) => update("occasion", e.target.value)}
             >
               <option value="">Any occasion</option>
-              {occasions.map((o) => (
-                <option key={o}>{o}</option>
-              ))}
+              <OccasionOptions />
             </select>
           </label>
           <span>Times are local to the venue</span>
@@ -324,7 +343,9 @@ function App() {
   );
   const [retry, setRetry] = useState(0);
   const [sort, setSort] = useState("recommended");
-  const [modal, setModal] = useState<"filters" | "about" | null>(null);
+  const [modal, setModal] = useState<
+    "filters" | "about" | "signin" | "register" | null
+  >(null);
   const [mobileMap, setMobileMap] = useState(false);
   const [active, setActive] = useState("");
   const [zoom, setZoom] = useState(1);
@@ -381,6 +402,8 @@ function App() {
   if (filters.access) entries.push(["access", "Step-free access"]);
   if (filters.food) entries.push(["food", "Outside food allowed"]);
   if (filters.instant) entries.push(["instant", "Instant booking"]);
+  if (filters.sound)
+    entries.push(["sound", permittedSoundLabels[filters.sound]]);
   if (filters.parking)
     entries.push(["parking", `${filters.parking}+ dedicated parking spots`]);
   if (filters.keyword) entries.push(["keyword", `“${filters.keyword}”`]);
@@ -395,6 +418,7 @@ function App() {
       (!filters.access || s.accessible) &&
       (!filters.food || s.food === "Allowed") &&
       (!filters.instant || availability(s, criteria) === "instant") &&
+      (!filters.sound || s.permittedSound.level === filters.sound) &&
       (!filters.parking ||
         (s.property.parking.type === "dedicated" &&
           s.property.parking.certainty === "confirmed" &&
@@ -419,7 +443,7 @@ function App() {
   };
   const bookingLabel = (s: Space) =>
     availability(s, criteria) === "instant"
-      ? "Review demo reservation"
+      ? "Reserve now"
       : s.rate === null
         ? "Review quote request"
         : "Review availability request";
@@ -549,7 +573,15 @@ function App() {
           </button>
           <button onClick={() => setModal("about")}>How it works</button>
         </nav>
-        <span className="demo-pill">Guest demo</span>
+        <div className="header-actions">
+          <span className="demo-pill">Guest demo</span>
+          <button className="sign-in-button" onClick={() => setModal("signin")}>
+            Sign in
+          </button>
+          <button className="primary" onClick={() => setModal("register")}>
+            Register
+          </button>
+        </div>
       </header>
       <main id="main-content" ref={mainRef} tabIndex={-1}>
         {landing ? (
@@ -728,18 +760,28 @@ function App() {
                       }
                     >
                       <option value="">What’s the occasion?</option>
-                      {occasions.map((o) => (
-                        <option key={o}>{o}</option>
-                      ))}
+                      <OccasionOptions />
+                    </select>
+                    <ChevronDown size={16} />
+                  </label>
+                  <label className="select-filter sound-filter">
+                    <span>Noise level</span>
+                    <select
+                      aria-label="Noise level — permitted event sound"
+                      value={filters.sound}
+                      onChange={(e) =>
+                        patch({ sound: e.target.value as Filters["sound"] })
+                      }
+                    >
+                      <SoundOptions />
                     </select>
                     <ChevronDown size={16} />
                   </label>
                   <button
-                    className={`filter-button ${filters.instant ? "chosen" : ""}`}
-                    aria-pressed={filters.instant}
-                    onClick={() => patch({ instant: !filters.instant })}
+                    className="filter-button"
+                    onClick={() => setModal("filters")}
                   >
-                    Instant booking
+                    Price <ChevronDown size={15} />
                   </button>
                   <button
                     className={`filter-button ${filters.access ? "chosen" : ""}`}
@@ -748,12 +790,16 @@ function App() {
                   >
                     Step-free access
                   </button>
-                  <button
-                    className="filter-button"
-                    onClick={() => setModal("filters")}
-                  >
-                    Price <ChevronDown size={15} />
-                  </button>
+                  <label className="keyword-filter">
+                    <span>Keywords</span>
+                    <input
+                      aria-label="Room or property keywords"
+                      aria-describedby="keyword-help"
+                      placeholder="projector, parking, kitchen"
+                      value={filters.keyword}
+                      onChange={(e) => patch({ keyword: e.target.value })}
+                    />
+                  </label>
                   <label className="radius-control">
                     Within{" "}
                     <select
@@ -770,8 +816,15 @@ function App() {
                       ))}
                     </select>
                   </label>
+                  <p className="keyword-help" id="keyword-help">
+                    Noise level describes permitted event sound; check each
+                    room’s conditions. Keywords use a single literal text match
+                    in this demo. Commas are not separators; backend keyword
+                    matching is pending.
+                  </p>
                 </section>
-                {(entries.length > 0 || criteria.occasion) && (
+                {(entries.length > 0 ||
+                  occasionSuggestions(criteria.occasion).length > 0) && (
                   <div className="active-selections">
                     {entries.map(([key, label]) => (
                       <button
@@ -791,10 +844,10 @@ function App() {
                         <span className="sr-only">Remove filter</span>
                       </button>
                     ))}
-                    {criteria.occasion && (
+                    {occasionSuggestions(criteria.occasion).length > 0 && (
                       <span className="occasion-suggestions">
                         Suggested for your occasion:{" "}
-                        {(suggestions[criteria.occasion] || []).map((s) => (
+                        {occasionSuggestions(criteria.occasion).map((s) => (
                           <button
                             key={s}
                             onClick={() =>
@@ -1286,9 +1339,7 @@ function App() {
                                 {selected.seated}
                               </span>
                             </div>
-                            <p>
-                              {criteria.occasion || "Occasion not specified"}
-                            </p>
+                            <p>{occasionLabel(criteria.occasion)}</p>
                             <h2>Demo contact details</h2>
                             <div className="filter-grid">
                               <label>
@@ -1574,13 +1625,13 @@ function App() {
                           </p>
                         ) : (
                           <button
-                            className="primary full-width"
+                            className={`primary full-width ${availability(selected, criteria) === "instant" ? "reserve-now" : ""}`}
                             onClick={() => {
                               setOutcome(false);
                               go(`review/${selected.id}`);
                             }}
                           >
-                            {bookingLabel(selected)}
+                            <span>{bookingLabel(selected)}</span>
                             <ArrowRight size={17} />
                           </button>
                         )}
@@ -1609,12 +1660,31 @@ function App() {
           title={
             modal === "filters"
               ? "Find your kind of space"
-              : "A few steps to your next gathering"
+              : modal === "signin"
+                ? "Sign in (demo)"
+                : modal === "register"
+                  ? "Register (demo)"
+                  : "A few steps to your next gathering"
           }
           onClose={() => setModal(null)}
         >
           {modal === "filters" ? (
             filterControls
+          ) : modal === "signin" || modal === "register" ? (
+            <div className="how-it-works">
+              <p>
+                Authentication isn’t connected in this guest prototype.{" "}
+                {modal === "signin" ? "Signing in" : "Creating an account"} will
+                be available when the account service is integrated.
+              </p>
+              <p>
+                You can explore spaces and try the demo reservation flow as a
+                guest.
+              </p>
+              <button className="primary" onClick={() => setModal(null)}>
+                Continue as guest
+              </button>
+            </div>
           ) : (
             <div className="how-it-works">
               <p>
@@ -1647,18 +1717,14 @@ function App() {
   );
 }
 function PermittedSound({ space }: { space: Space }) {
-  const labels = {
-    conversation: "Conversation only",
-    moderate: "Moderate sound allowed",
-    amplified: "Amplified music allowed",
-    unknown: "Sound policy unknown",
-  };
   return (
     <div className="permitted-sound">
       <Volume2 size={16} aria-hidden="true" />
       <span className="sound-copy">
         <span className="sound-label">Permitted sound</span>
-        <b className="sound-title">{labels[space.permittedSound.level]}</b>
+        <b className="sound-title">
+          {permittedSoundLabels[space.permittedSound.level]}
+        </b>
         <span className="sound-note">{space.permittedSound.note}</span>
       </span>
     </div>
